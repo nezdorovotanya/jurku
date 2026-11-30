@@ -164,6 +164,8 @@ async function loadDeals() {
 // вознаграждение продавца: ставка из «Команды», начисляется с оплат клиента (как в реестре для бухгалтера)
 const rewardOf = (price, paid, pct) => ({ pct: pct || 0, total: Math.round((price || 0) * (pct || 0)) / 100, earned: Math.round((paid || 0) * (pct || 0)) / 100 });
 const pctTxt = v => String(v || 0).replace('.', ',') + '%';
+// две ставки: дома — commission_house, кухни, фасады и прочее — commission
+const rateFor = (product, u) => (!u ? 0 : product === 'house' ? u.commission_house || 0 : u.commission || 0);
 const pill = d => `<span class="pill st-${d.stage}">${STAGE[d.stage] || d.stage}</span>${d.approval === 'rejected' ? '<span class="pill warnp">На доработке</span>' : ''}`;
 
 // ---------- список сделок ----------
@@ -186,7 +188,7 @@ async function pageDeals() {
     const q = S.f.q.toLowerCase().replace(/\s/g, ''), rows = S.deals.filter(d => inTab(d, S.f.tab) && (!q || [d.client, d.phone, d.num, d.title, d.contract_no].join(' ').toLowerCase().replace(/\s/g, '').includes(q))
       && (!S.f.sales || (S.f.sales === 'none' ? !d.sales_id : String(d.sales_id) === S.f.sales)));
     $('#list').innerHTML = rows.length ? `<div class="tbl"><table class="deals"><thead><tr><th>№</th><th>Клиент</th><th>Что делаем</th><th>Этап</th><th class="r">Цена</th>${r === 'sales' ? '<th class="r">Вам</th>' : ''}${r !== 'sales' ? '<th class="r">Оплачено</th><th>Продавец</th>' : ''}<th>Обновлено</th></tr></thead><tbody>
-      ${rows.map(d => `<tr data-go="${d.id}" tabindex="0"><td class="num">${d.num}</td><td><b>${esc(d.client || '—')}</b><small>${esc(d.phone || '')}</small></td><td>${PRODUCT[d.product] || ''}<small>${esc(d.title || '')}</small></td><td>${pill(d)}</td><td class="r">${d.price ? rub(d.price) : '—'}</td>${r === 'sales' ? `<td class="r rw">${d.price && S.me.commission && d.stage !== 'lost' ? rub(rewardOf(d.price, 0, S.me.commission).total) : '—'}</td>` : ''}${r !== 'sales' ? `<td class="r">${d.paid ? rub(d.paid) : '—'}</td><td>${esc(d.sales || 'без продавца')}</td>` : ''}<td class="mute">${when(d.updated)}</td></tr>`).join('')}</tbody></table></div>`
+      ${rows.map(d => `<tr data-go="${d.id}" tabindex="0"><td class="num">${d.num}</td><td><b>${esc(d.client || '—')}</b><small>${esc(d.phone || '')}</small></td><td>${PRODUCT[d.product] || ''}<small>${esc(d.title || '')}</small></td><td>${pill(d)}</td><td class="r">${d.price ? rub(d.price) : '—'}</td>${r === 'sales' ? `<td class="r rw">${d.price && rateFor(d.product, S.me) && d.stage !== 'lost' ? rub(rewardOf(d.price, 0, rateFor(d.product, S.me)).total) : '—'}</td>` : ''}${r !== 'sales' ? `<td class="r">${d.paid ? rub(d.paid) : '—'}</td><td>${esc(d.sales || 'без продавца')}</td>` : ''}<td class="mute">${when(d.updated)}</td></tr>`).join('')}</tbody></table></div>`
       : `<div class="empty"><p>${S.deals.length ? 'Ничего не нашлось.' : r === 'acc' ? 'Одобренных сделок пока нет.' : 'Сделок пока нет. Заявки с сайта появятся здесь сами.'}</p></div>`;
   };
   draw();
@@ -342,7 +344,7 @@ function approvalBox(x, linksSum) {
   if (d.approval === 'approved') return `<div class="panel ok"><h3>Одобрено</h3><p>${d.approved_at ? new Date(d.approved_at).toLocaleDateString('ru-RU') : ''}${d.approval_note ? ' · ' + esc(d.approval_note) : ''}</p><p>Договор № <b>${esc(d.contract_no)}</b> от ${dmy(d.contract_date)}</p>${r === 'owner' ? '<button class="link small" id="reopen">Снять одобрение и вернуть продавцу</button>' : ''}</div>`;
   if (d.approval === 'pending') {
     if (!can.decide) return `<div class="panel wait"><h3>На согласовании</h3><p>Ждём решения владельца. Пока сделку менять нельзя.</p></div>`;
-    const cost = d.cost || 0, m1 = cost ? d.price - cost : null, rw = rewardOf(d.price, 0, x.sales && x.sales.role === 'sales' ? x.sales.commission : 0);
+    const cost = d.cost || 0, m1 = cost ? d.price - cost : null, rw = rewardOf(d.price, 0, x.sales && x.sales.role === 'sales' ? rateFor(d.product, x.sales) : 0);
     return `<div class="panel wait"><h3>Ваше решение</h3><div class="kv"><span>Цена клиенту</span><b>${rub(d.price)}</b>${d.calc ? `<span>По конструктору</span><b>${rub(d.calc)}</b>` : ''}${d.calc && d.price < d.calc ? `<span>Скидка</span><b>${Math.round((1 - d.price / d.calc) * 100)}%</b>` : ''}
       ${cost ? `<span>Себестоимость по конструктору</span><b>${rub(cost)}</b><span>Маржа</span><b class="${m1 < 0 ? 'neg' : ''}">${rub(m1)} · ${Math.round(m1 / Math.max(1, d.price) * 100)}%</b>` : ''}<span>Подрядчики по сделке</span><b>${rub(linksSum)}</b>${!cost ? `<span>Цена минус подрядчики</span><b>${rub(d.price - linksSum)}</b>` : ''}${rw.pct ? `<span>Вознаграждение продавца, ${pctTxt(rw.pct)}</span><b>${rub(rw.total)}</b>${cost ? `<span>Маржа после вознаграждения</span><b class="${m1 - rw.total < 0 ? 'neg' : ''}">${rub(m1 - rw.total)}</b>` : ''}` : ''}</div>
       <textarea id="decn" rows="2" placeholder="Комментарий продавцу (обязателен, если возвращаете)"></textarea>
@@ -355,21 +357,21 @@ function approvalBox(x, linksSum) {
 function rewardBox(x, paidIn) {
   const d = x.deal, s = x.sales, r = S.me.role;
   if (!s || s.role !== 'sales' || d.stage === 'lost') return '';
-  const rw = rewardOf(d.price, paidIn, s.commission), approved = d.approval === 'approved';
+  const rw = rewardOf(d.price, paidIn, rateFor(d.product, s)), approved = d.approval === 'approved', kind = d.product === 'house' ? 'за дома' : 'за кухни';
   if (r === 'sales') {
-    if (!rw.pct) return `<div class="panel reward"><h3>Ваше вознаграждение</h3><p class="small">Ставка пока не задана — её ставит владелец в разделе «Команда».</p></div>`;
+    if (!rw.pct) return `<div class="panel reward"><h3>Ваше вознаграждение</h3><p class="small">Ставка ${kind} пока не задана — её ставит владелец в разделе «Команда».</p></div>`;
     return `<div class="panel reward"><h3>Ваше вознаграждение</h3><p class="big">${d.price ? rub(rw.total) : '—'}</p>
-      <p class="small mute">${pctTxt(rw.pct)} от цены сделки${d.price ? ' ' + rub(d.price) : ''}. Начисляется с каждой оплаты клиента.${approved ? '' : ' Сумма окончательная, когда владелец одобрит цену.'}</p>
+      <p class="small mute">${pctTxt(rw.pct)} ${kind} от цены сделки${d.price ? ' ' + rub(d.price) : ''}. Начисляется с каждой оплаты клиента.${approved ? '' : ' Сумма окончательная, когда владелец одобрит цену.'}</p>
       ${approved ? `<div class="kv"><span>Уже начислено</span><b>${rub(rw.earned)}</b><span>Ещё начислится</span><b>${rub(Math.max(0, rw.total - rw.earned))}</b></div>` : ''}</div>`;
   }
   if (!rw.pct || !d.price) return '';
   return `<div class="panel reward"><h3>Вознаграждение продавца</h3><div class="kv"><span>${esc(s.name)}, ${pctTxt(rw.pct)}</span><b>${rub(rw.total)}</b>${approved ? `<span>Начислено по оплатам</span><b>${rub(rw.earned)}</b>` : ''}</div></div>`;
 }
 function salesSummary() {
-  const pct = S.me.commission || 0;
-  if (!pct) return '<p class="note small">Ставка вашего вознаграждения пока не задана — её ставит владелец.</p>';
-  const live = S.deals.filter(d => d.stage !== 'lost'), exp = live.filter(d => d.stage !== 'done').reduce((a, d) => a + rewardOf(d.price, 0, pct).total, 0), got = live.reduce((a, d) => a + rewardOf(0, d.paid, pct).earned, 0);
-  return `<div class="rsum"><div><span>Ваша ставка</span><b>${pctTxt(pct)}</b></div><div><span>По сделкам в работе</span><b>${rub(exp)}</b></div><div><span>Уже начислено по оплатам клиентов</span><b>${rub(got)}</b></div></div>`;
+  const pk = S.me.commission || 0, ph = S.me.commission_house || 0;
+  if (!pk && !ph) return '<p class="note small">Ставка вашего вознаграждения пока не задана — её ставит владелец.</p>';
+  const live = S.deals.filter(d => d.stage !== 'lost'), exp = live.filter(d => d.stage !== 'done').reduce((a, d) => a + rewardOf(d.price, 0, rateFor(d.product, S.me)).total, 0), got = live.reduce((a, d) => a + rewardOf(0, d.paid, rateFor(d.product, S.me)).earned, 0);
+  return `<div class="rsum"><div><span>Ваша ставка: кухни · дома</span><b>${pctTxt(pk)} · ${pctTxt(ph)}</b></div><div><span>По сделкам в работе</span><b>${rub(exp)}</b></div><div><span>Уже начислено по оплатам клиентов</span><b>${rub(got)}</b></div></div>`;
 }
 function warnCompany(co) { if (!co.inn || !co.rs) toast('Реквизиты компании не заполнены: владелец вносит их в разделе «Компания». Документы будут с пустыми полями.', true); }
 
@@ -414,21 +416,21 @@ async function pageTeam() {
   main.innerHTML = `<div class="head"><h1>Команда</h1><button class="btn" id="un">Добавить сотрудника</button></div>
     <p class="mute lead">Логины и пароли для продавцов и бухгалтера. Продавец видит только свои сделки, бухгалтер — только одобренные. Себестоимость и маржу видите только вы.</p>
     <div class="tbl"><table><thead><tr><th>Имя</th><th>Логин</th><th>Роль</th><th class="r">Вознаграждение</th><th>Telegram</th><th class="r">Сделок</th><th></th></tr></thead><tbody>
-    ${users.map(u => `<tr class="${u.active ? '' : 'off'}"><td><b>${esc(u.name)}</b>${u.phone ? `<small>${esc(u.phone)}</small>` : ''}</td><td>${esc(u.login)}</td><td>${ROLE[u.role]}${u.active ? '' : ' · <span class="mute">отключён</span>'}</td><td class="r">${u.role === 'sales' ? (u.commission || 0) + '%' : ''}</td><td>${u.tg ? 'подключён' : '<span class="mute">нет</span>'}</td><td class="r">${u.role !== 'acc' ? u.deals : ''}</td><td class="ra">${u.role !== 'owner' ? `<button class="btn sm ghost" data-ue="${u.id}">Изменить</button>` : ''}</td></tr>`).join('')}</tbody></table></div>
+    ${users.map(u => `<tr class="${u.active ? '' : 'off'}"><td><b>${esc(u.name)}</b>${u.phone ? `<small>${esc(u.phone)}</small>` : ''}</td><td>${esc(u.login)}</td><td>${ROLE[u.role]}${u.active ? '' : ' · <span class="mute">отключён</span>'}</td><td class="r">${u.role === 'sales' ? `кухни ${pctTxt(u.commission)} · дома ${pctTxt(u.commission_house)}` : ''}</td><td>${u.tg ? 'подключён' : '<span class="mute">нет</span>'}</td><td class="r">${u.role !== 'acc' ? u.deals : ''}</td><td class="ra">${u.role !== 'owner' ? `<button class="btn sm ghost" data-ue="${u.id}">Изменить</button>` : ''}</td></tr>`).join('')}</tbody></table></div>
     <p class="small mute">Свой пароль владелец меняет в профиле. Если забыли — на странице входа «Я владелец», код придёт в Telegram.</p>`;
   $('#un').addEventListener('click', () => userModal(null));
   $$('[data-ue]', main).forEach(b => b.addEventListener('click', () => userModal(users.find(u => u.id === Number(b.dataset.ue)))));
 }
 function userModal(u) {
-  const isNew = !u; u = u || { role: 'sales', name: '', login: '', phone: '', commission: 0, active: 1 };
+  const isNew = !u; u = u || { role: 'sales', name: '', login: '', phone: '', commission: 0, commission_house: 0, active: 1 };
   const pw = isNew ? genPassword() : '';
   modal(`<h2>${isNew ? 'Новый сотрудник' : esc(u.name)}</h2><form id="uf">${segm('role', u.role, [['sales', 'Продавец'], ['acc', 'Бухгалтер']])}
     <div class="grid2">${field('Имя и фамилия', 'name', u.name, { req: true })}${field('Телефон', 'phone', u.phone, { type: 'tel' })}${field('Логин', 'login', u.login, { req: true, hint: 'Латиница и цифры, например ivan', auto: 'off' })}
     ${field(isNew ? 'Пароль' : 'Новый пароль', 'password', pw, { hint: isNew ? 'Придумали за вас — можно поменять' : 'Оставьте пустым, чтобы не менять', auto: 'new-password' })}
-    <div class="fld" data-sales><label for="ucm">Вознаграждение продавца, % от оплат клиента</label><input id="ucm" name="commission" value="${u.commission || 0}" inputmode="decimal"></div></div>
+    <div class="fld" data-sales><label for="ucm">Вознаграждение за кухни и фасады, %</label><input id="ucm" name="commission" value="${u.commission || 0}" inputmode="decimal"><small>От оплат клиента</small></div><div class="fld" data-sales><label for="uch">Вознаграждение за дома, %</label><input id="uch" name="commission_house" value="${u.commission_house ?? u.commission ?? 0}" inputmode="decimal"><small>От оплат клиента</small></div></div>
     ${!isNew ? `<label class="check"><input type="checkbox" name="active"${u.active ? ' checked' : ''}> Доступ включён</label>` : ''}
     <div class="actions"><button class="btn" id="us">${isNew ? 'Создать вход' : 'Сохранить'}</button><button class="btn ghost" type="button" id="ug">Новый пароль</button></div></form>`, (m, close) => {
-    const sync = () => { $('[data-sales]', m).hidden = $('[name=role]:checked', m).value !== 'sales'; }; sync(); $$('[name=role]', m).forEach(r => r.addEventListener('change', sync));
+    const sync = () => { $$('[data-sales]', m).forEach(f => { f.hidden = $('[name=role]:checked', m).value !== 'sales'; }); }; sync(); $$('[name=role]', m).forEach(r => r.addEventListener('change', sync));
     $('#ug', m).addEventListener('click', () => { $('[name=password]', m).value = genPassword(); });
     $('#uf', m).addEventListener('submit', e => { e.preventDefault(); act($('#us', m), async () => {
       const v = collect($('#uf', m)); if (!isNew && !v.password) delete v.password;
@@ -489,8 +491,8 @@ const Books = {
     const pout = []; for (const x of deals) for (const p of x.payments) if (p.dir === 'out' && P(p.date)) { const l = x.links.find(y => y.id === p.link_id) || { contractor: { req: {} } }; pout.push([p.date, p.doc || '', l.contractor.name || '', kindRu[l.contractor.kind] || '', l.contractor.req.inn || '', l.contract_no || '', p.amount, x.deal.num, l.work || '', p.note || '']); }
     pout.sort((a, b) => a[0].localeCompare(b[0]));
     const s4 = { name: 'Выплаты подрядчикам', total: [6], cols: [{ h: 'Дата', w: 12, t: 'date' }, { h: 'Документ', w: 16 }, { h: 'Подрядчик', w: 30 }, { h: 'Вид', w: 12 }, { h: 'ИНН', w: 14 }, { h: 'Договор №', w: 17 }, { h: 'Сумма', w: 14, t: 'money' }, { h: 'Сделка №', w: 9, t: 'num' }, { h: 'Работа', w: 30 }, { h: 'Примечание', w: 24 }], rows: pout };
-    const com = []; for (const x of deals) { const u = x.sales && byId[x.sales.id]; if (!u || u.role !== 'sales' || !u.commission) continue; const got = x.payments.filter(p => p.dir === 'in' && P(p.date)).reduce((s, p) => s + p.amount, 0); if (got) com.push([u.name, x.deal.num, x.deal.contract_no, x.client.name, got, u.commission, Math.round(got * u.commission) / 100]); }
-    const s5 = { name: 'Вознаграждение продавцов', total: [4, 6], cols: [{ h: 'Продавец', w: 24 }, { h: 'Сделка №', w: 9, t: 'num' }, { h: 'Договор №', w: 14 }, { h: 'Клиент', w: 30 }, { h: 'Поступило за период', w: 18, t: 'money' }, { h: 'Ставка, %', w: 10, t: 'num' }, { h: 'Вознаграждение', w: 16, t: 'money' }], rows: com };
+    const com = []; for (const x of deals) { const u = x.sales && byId[x.sales.id]; const rate = rateFor(x.deal.product, u); if (!u || u.role !== 'sales' || !rate) continue; const got = x.payments.filter(p => p.dir === 'in' && P(p.date)).reduce((s, p) => s + p.amount, 0); if (got) com.push([u.name, x.deal.num, x.deal.contract_no, x.client.name, PRODUCT[x.deal.product] || '', got, rate, Math.round(got * rate) / 100]); }
+    const s5 = { name: 'Вознаграждение продавцов', total: [5, 7], cols: [{ h: 'Продавец', w: 24 }, { h: 'Сделка №', w: 9, t: 'num' }, { h: 'Договор №', w: 14 }, { h: 'Клиент', w: 30 }, { h: 'Продукт', w: 10 }, { h: 'Поступило за период', w: 18, t: 'money' }, { h: 'Ставка, %', w: 10, t: 'num' }, { h: 'Вознаграждение', w: 16, t: 'money' }], rows: com };
     const seen = new Set(), cp = [];
     const addCp = (role, kind, name, req, phone, email) => { const key = role + (req.inn || name); if (seen.has(key)) return; seen.add(key); cp.push([role, kindRu[kind] || '', name, req.inn || '', req.kpp || '', req.ogrn || '', req.addr || '', req.director || '', req.bank || '', req.bik || '', req.rs || '', req.ks || '', phone || '', email || '']); };
     for (const x of deals) { addCp('Покупатель', x.client.kind, x.client.name, x.client.req, x.client.phone, x.client.email); for (const l of x.links) if (l.status !== 'declined') addCp('Поставщик', l.contractor.kind, l.contractor.name, l.contractor.req, l.contractor.info.phone, l.contractor.info.email); }

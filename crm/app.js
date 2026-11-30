@@ -17,7 +17,7 @@ const CLIENT_KIND = { person: 'Физлицо', ip: 'ИП', ooo: 'Компани
 const CONTR_KIND = { ooo: 'ООО / АО', ip: 'ИП', self: 'Самозанятый', person: 'Физлицо' };
 const PRODUCT = { kitchen: 'Кухня', house: 'Дом', fronts: 'Фасады', other: 'Другое' };
 const SOURCE = { site: 'Заявка с сайта', brochure: 'Контакты за фото проекта', manual: 'Создана вручную' };
-const ROLE = { owner: 'Владелец', sales: 'Продавец', acc: 'Бухгалтер' };
+const ROLE = { owner: 'Владелец', sales: 'Продавец', acc: 'Бухгалтер', tools: 'Инструмент' };
 const REQ = {
   person: [['pass', 'Паспорт: серия и номер'], ['pass_by', 'Кем выдан'], ['pass_date', 'Дата выдачи', 'date'], ['addr', 'Адрес регистрации', 'wide'], ['inn', 'ИНН (если есть)', 'inn']],
   self: [['inn', 'ИНН', 'inn'], ['pass', 'Паспорт: серия и номер'], ['addr', 'Адрес регистрации', 'wide'], ['bank', 'Банк'], ['bik', 'БИК', 'bik'], ['rs', 'Счёт получателя', 'rs'], ['ks', 'Корр. счёт', 'ks']],
@@ -119,7 +119,8 @@ function start(r) { S.t = r.token; try { localStorage.setItem(TK, r.token); } ca
 
 // ---------- оболочка ----------
 const NAV = {
-  owner: [['approval', 'Согласование'], ['deals', 'Сделки'], ['contractors', 'Подрядчики'], ['books', 'Бухгалтерия'], ['team', 'Команда'], ['company', 'Компания']],
+  owner: [['approval', 'Согласование'], ['deals', 'Сделки'], ['contractors', 'Подрядчики'], ['tools', 'Инструмент'], ['books', 'Бухгалтерия'], ['team', 'Команда'], ['company', 'Компания']],
+  tools: [['tools', 'Инструмент'], ['kits', 'Дома'], ['scan', 'Сканер']],
   sales: [['deals', 'Мои сделки'], ['contractors', 'Подрядчики']],
   acc: [['deals', 'Сделки'], ['books', 'Выгрузки'], ['contractors', 'Подрядчики']]
 };
@@ -138,12 +139,16 @@ function renderFatal(msg) { $('#app').innerHTML = `<main class="login"><div clas
 window.addEventListener('hashchange', () => { if (S.me) route(); });
 async function route() {
   const h = location.hash.slice(1), [p, id] = h.split('/');
-  const page = p || (S.me.role === 'owner' ? 'approval' : 'deals');
-  $$('[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === page || (page === 'deal' && a.dataset.nav === 'deals') || (page === 'new' && a.dataset.nav === 'deals')));
+  if (typeof Tools !== 'undefined') Tools.stop();   // камера сканера выключается при любом переходе
+  let page = p || (S.me.role === 'owner' ? 'approval' : S.me.role === 'tools' ? 'tools' : 'deals');
+  if (S.me.role === 'tools' && !Tools.PAGES.includes(page) && page !== 'profile') page = 'tools';   // «Инструмент» видит только инструмент
+  const navOf = { deal: 'deals', new: 'deals', tool: S.me.role === 'tools' ? 'tools' : 'tools', kit: S.me.role === 'tools' ? 'kits' : 'tools', kits: S.me.role === 'tools' ? 'kits' : 'tools', scan: S.me.role === 'tools' ? 'scan' : 'tools' };
+  $$('[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === page || a.dataset.nav === navOf[page]));
   $$('.modal').forEach(m => m.remove()); document.body.classList.remove('noscroll');   // при переходе (и кнопке «Назад») окна закрываются
   const main = $('#main'); main.innerHTML = '<div class="loading">Загружаю…</div>';
   try {
-    if (page === 'deal' && id) await pageDeal(Number(id));
+    if (Tools.PAGES.includes(page) && ['owner', 'tools'].includes(S.me.role)) await Tools.page(page, id);
+    else if (page === 'deal' && id) await pageDeal(Number(id));
     else if (page === 'new') await pageNew();
     else if (page === 'approval' && S.me.role === 'owner') await pageApproval();
     else if (page === 'contractors') await pageContractors();
@@ -415,7 +420,7 @@ function contractorModal(c, after) {
 async function pageTeam() {
   const users = (await call('users')).users, main = $('#main');
   main.innerHTML = `<div class="head"><h1>Команда</h1><button class="btn" id="un">Добавить сотрудника</button></div>
-    <p class="mute lead">Логины и пароли для продавцов и бухгалтера. Продавец видит только свои сделки, бухгалтер — только одобренные. Себестоимость и маржу видите только вы.</p>
+    <p class="mute lead">Логины и пароли для продавцов, бухгалтера и того, кто ведёт инструмент. Продавец видит только свои сделки, бухгалтер — только одобренные, «Инструмент» — только инструмент и дома. Себестоимость и маржу видите только вы.</p>
     <div class="tbl"><table class="team"><thead><tr><th>Имя</th><th>Логин</th><th>Роль</th><th class="r">Вознаграждение</th><th>Telegram</th><th class="r">Сделок</th><th></th></tr></thead><tbody>
     ${users.map(u => `<tr class="${u.active ? '' : 'off'}"><td><b>${esc(u.name)}</b>${u.phone ? `<small>${esc(u.phone)}</small>` : ''}</td><td data-l="Логин">${esc(u.login)}</td><td>${ROLE[u.role]}${u.active ? '' : ' · <span class="mute">отключён</span>'}</td><td class="r">${u.role === 'sales' ? `кухни ${pctTxt(u.commission)} · дома ${pctTxt(u.commission_house)}` : ''}</td><td data-l="Telegram:">${u.tg ? 'подключён' : '<span class="mute">нет</span>'}</td><td class="r"${u.role !== 'acc' ? ' data-l="Сделок:"' : ''}>${u.role !== 'acc' ? u.deals : ''}</td><td class="ra">${u.role !== 'owner' ? `<button class="btn sm ghost" data-ue="${u.id}">Изменить</button>` : ''}</td></tr>`).join('')}</tbody></table></div>
     <p class="small mute">Свой пароль владелец меняет в профиле. Если забыли — на странице входа «Я владелец», код придёт в Telegram.</p>`;
@@ -425,7 +430,7 @@ async function pageTeam() {
 function userModal(u) {
   const isNew = !u; u = u || { role: 'sales', name: '', login: '', phone: '', commission: 0, commission_house: 0, active: 1 };
   const pw = isNew ? genPassword() : '';
-  modal(`<h2>${isNew ? 'Новый сотрудник' : esc(u.name)}</h2><form id="uf">${segm('role', u.role, [['sales', 'Продавец'], ['acc', 'Бухгалтер']])}
+  modal(`<h2>${isNew ? 'Новый сотрудник' : esc(u.name)}</h2><form id="uf">${segm('role', u.role, [['sales', 'Продавец'], ['acc', 'Бухгалтер'], ['tools', 'Инструмент']])}
     <div class="grid2">${field('Имя и фамилия', 'name', u.name, { req: true })}${field('Телефон', 'phone', u.phone, { type: 'tel' })}${field('Логин', 'login', u.login, { req: true, hint: 'Латиница и цифры, например ivan', auto: 'off' })}
     ${field(isNew ? 'Пароль' : 'Новый пароль', 'password', pw, { hint: isNew ? 'Придумали за вас — можно поменять' : 'Оставьте пустым, чтобы не менять', auto: 'new-password' })}
     <div class="fld" data-sales><label for="ucm">Вознаграждение за кухни и фасады, %</label><input id="ucm" name="commission" value="${u.commission || 0}" inputmode="decimal"><small>От оплат клиента</small></div><div class="fld" data-sales><label for="uch">Вознаграждение за дома, %</label><input id="uch" name="commission_house" value="${u.commission_house ?? u.commission ?? 0}" inputmode="decimal"><small>От оплат клиента</small></div></div>
@@ -465,8 +470,8 @@ async function pageCompany() {
 function pageProfile() {
   const me = S.me;
   $('#main').innerHTML = `<div class="head"><h1>${esc(me.name)}</h1></div><p class="mute lead">${ROLE[me.role]} · логин ${esc(me.login)}</p>
-    <section class="panel"><h2>Уведомления в Telegram</h2>${me.tg ? `<p>Подключены: ${me.role === 'sales' ? 'новые заявки и решения владельца' : me.role === 'acc' ? 'одобренные сделки' : 'сделки на согласование'} приходят в бота @jurkupietari_bot.</p><button class="btn ghost" id="tgo">Отключить</button>`
-      : `<p>${me.role === 'sales' ? 'Новые заявки и решения владельца' : me.role === 'acc' ? 'Новые одобренные сделки' : 'Сделки на согласование'} будут приходить в Telegram, в бота @jurkupietari_bot.</p><button class="btn" id="tgl">Подключить Telegram</button><p class="small mute" id="tgh"></p>`}</section>
+    ${me.role === 'tools' ? '' : `<section class="panel"><h2>Уведомления в Telegram</h2>${me.tg ? `<p>Подключены: ${me.role === 'sales' ? 'новые заявки и решения владельца' : me.role === 'acc' ? 'одобренные сделки' : 'сделки на согласование'} приходят в бота @jurkupietari_bot.</p><button class="btn ghost" id="tgo">Отключить</button>`
+      : `<p>${me.role === 'sales' ? 'Новые заявки и решения владельца' : me.role === 'acc' ? 'Новые одобренные сделки' : 'Сделки на согласование'} будут приходить в Telegram, в бота @jurkupietari_bot.</p><button class="btn" id="tgl">Подключить Telegram</button><p class="small mute" id="tgh"></p>`}</section>`}
     <section class="panel"><h2>Сменить пароль</h2><form id="pwf" class="grid2">${field('Старый пароль', 'old', '', { type: 'password', auto: 'current-password', req: true })}${field('Новый пароль', 'password', '', { type: 'password', auto: 'new-password', req: true, hint: 'От 8 символов' })}<div class="actions"><button class="btn" id="pws">Сменить</button></div></form></section>`;
   if ($('#tgl')) $('#tgl').addEventListener('click', () => act($('#tgl'), async () => { const r = await call('tgLink'); $('#tgh').innerHTML = `Если Telegram не открылся: <a href="${esc(r.url)}" target="_blank" rel="noopener">откройте ссылку</a> и нажмите «Запустить». Ссылка действует сутки.`; window.open(r.url, '_blank'); }));
   if ($('#tgo')) $('#tgo').addEventListener('click', () => act($('#tgo'), async () => { await call('tgOff'); S.me.tg = false; pageProfile(); }));

@@ -73,13 +73,29 @@ ul.dl{margin:12px 0 0;padding:0;list-style:none}ul.dl li{margin:6px 0}ul.dl .lin
 #toasts{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:80;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none}
 .toast{background:var(--ink);color:#fff;border-radius:999px;padding:10px 18px;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.2);transition:opacity .4s;max-width:90vw}.toast.bad{background:var(--bad);border-radius:14px}.toast.out{opacity:0}
 .login{min-height:100vh;display:grid;place-items:center;padding:20px}.lbox{width:100%;max-width:380px;display:flex;flex-direction:column;gap:14px}.lbox svg{width:110px;fill:var(--ink)}.lbox h1{margin-top:-4px}.lbox form{display:flex;flex-direction:column;gap:12px}.lbox .btn{justify-content:center}.lbox .link{align-self:flex-start;text-align:left}
-@media (max-width:1000px){.dgrid{display:flex;flex-direction:column;gap:0;align-items:stretch}.dside{display:contents}.dside>.panel{order:1}.dmain{order:2}.dside>.hist{order:3}.hist ol{max-height:320px}}
+/* инструмент */
+.hb{display:flex;gap:8px;flex-wrap:wrap}.pill.gift{background:#EFE7FA;color:#5B3B8C}.okc{color:var(--ok)}.card.off{opacity:.6}
+.selbar{position:sticky;top:70px;z-index:5;display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#fff;border:1px solid var(--ink);border-radius:14px;padding:10px 14px;margin-bottom:12px}.selbar select{width:auto}
+td.cb{width:34px}td.cb input,th input{width:18px;height:18px}.tact{display:flex;gap:8px;flex-wrap:wrap}.tact .btn{flex:1 1 150px;justify-content:center;padding:14px 18px}
+.qrbox{text-align:center}.qrbox #qr svg{width:180px;height:180px}.qrbox p{margin:6px 0 10px;font-size:18px}
+.scan{position:relative;background:#111;border-radius:16px;overflow:hidden;max-width:520px;aspect-ratio:4/3;margin-bottom:10px}.scan video{width:100%;height:100%;object-fit:cover;display:block}
+.scan .aim{position:absolute;inset:18% 26%;border:3px solid rgba(255,255,255,.85);border-radius:16px;box-shadow:0 0 0 2000px rgba(0,0,0,.25)}.scan p{position:absolute;left:0;right:0;bottom:8px;text-align:center;color:#fff;margin:0}
+.scanman{grid-template-columns:1fr auto!important;max-width:520px}.slist{list-style:none;padding:0;margin:8px 0}.slist li{padding:8px 0;border-top:1px solid var(--line2);display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}.slist .x{margin-left:auto}.kv.big{font-size:17px}
+table.closet select{min-width:180px}table.closet input{max-width:120px}
+#print{display:none}
+@media print{body.printing>*:not(#print){display:none!important}body.printing #print{display:block}@page{size:A4;margin:0}}
+.lsheet{width:210mm;height:296mm;padding-top:.5mm;display:grid;grid-template-columns:repeat(3,70mm);grid-auto-rows:37mm;break-after:page;box-sizing:border-box;overflow:hidden}
+.lab{display:flex;gap:2.5mm;align-items:center;padding:3mm 3mm 3mm 4mm;overflow:hidden;box-sizing:border-box;color:#000}.lab svg{width:29mm;height:29mm;flex:none}
+.lab b{display:block;font:600 14pt Inter,Arial,sans-serif;letter-spacing:.02em}.lab span{display:block;font:8pt/1.2 Inter,Arial,sans-serif;max-height:3.6em;overflow:hidden;margin-top:1mm}.lab i{display:block;font:normal 7pt Inter,Arial,sans-serif;color:#555;margin-top:1mm}
+@media (max-width:1000px){.dgrid{display:flex;flex-direction:column;gap:0;align-items:stretch}.dside{display:contents}.dside>.panel{order:1}.dmain{order:2}.dside>.hist{order:3}.dgrid.tool .dside>.panel{order:3}.hist ol{max-height:320px}}
 @media (max-width:760px){
   .top{height:auto;flex-wrap:wrap;padding:10px 16px;gap:8px 14px}.top nav{order:3;flex-basis:100%;margin:0 -16px;padding:0 12px}.who{margin-left:auto;gap:10px}.who a small{display:none}
   #main{padding:20px 16px 80px}h1{font-size:24px}.filters input{width:100%}.filters{width:100%}.addrow,#pf.addrow{grid-template-columns:1fr 1fr}.addrow .btn{grid-column:1/-1;justify-content:center}
   .panel{padding:16px}.sheet{padding:22px 18px}
   /* на телефоне списки — карточками, без горизонтальной прокрутки */
-  table.deals,table.contr,table.team,table.deals tbody,table.contr tbody,table.team tbody{display:block}
+  table.deals,table.contr,table.team,table.tools,table.deals tbody,table.contr tbody,table.team tbody,table.tools tbody{display:block}
+  table.tools thead{display:none}table.tools tr{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;padding:12px 14px;border-bottom:1px solid var(--line2)}table.tools td{display:block;padding:0;border:0}table.tools td:nth-child(3){flex:1 1 60%}table.tools td:nth-child(4){flex-basis:100%}
+  .selbar{top:auto;bottom:10px;position:sticky}.tact .btn{flex-basis:100%}
   table.deals thead,table.contr thead,table.team thead{display:none}
   table.deals tr,table.contr tr,table.team tr{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;padding:12px 14px;border-bottom:1px solid var(--line2)}
   table.deals tbody tr:last-child,table.contr tbody tr:last-child,table.team tbody tr:last-child{border-bottom:0}
@@ -97,5 +113,6 @@ ul.dl{margin:12px 0 0;padding:0;list-style:none}ul.dl li{margin:6px 0}ul.dl .lin
 <script>/* адрес сервера: на сайте — api.jurkujurku.com; для проверки можно подставить свой через window.CRM_API */</script>
 <script src="files.js"></script>
 <script src="app.js"></script>
+<script src="tools.js"></script>
 </body>
 </html>

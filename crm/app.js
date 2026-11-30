@@ -159,6 +159,9 @@ async function loadDeals() {
   if (S.me.role === 'owner') set('approval', pend); else if (S.me.role === 'sales') set('deals', fresh);
   return S.deals;
 }
+// вознаграждение продавца: ставка из «Команды», начисляется с оплат клиента (как в реестре для бухгалтера)
+const rewardOf = (price, paid, pct) => ({ pct: pct || 0, total: Math.round((price || 0) * (pct || 0)) / 100, earned: Math.round((paid || 0) * (pct || 0)) / 100 });
+const pctTxt = v => String(v || 0).replace('.', ',') + '%';
 const pill = d => `<span class="pill st-${d.stage}">${STAGE[d.stage] || d.stage}</span>${d.approval === 'rejected' ? '<span class="pill warnp">На доработке</span>' : ''}`;
 
 // ---------- список сделок ----------
@@ -172,6 +175,7 @@ async function pageDeals() {
   main.innerHTML = `<div class="head"><h1>${r === 'sales' ? 'Мои сделки' : 'Сделки'}</h1>${r !== 'acc' ? '<a class="btn" href="#new">Новая сделка</a>' : ''}</div>
     ${r === 'acc' ? '<p class="mute lead">Здесь только сделки, которые одобрил владелец. Документы и выгрузки — в карточке сделки и в разделе «Выгрузки».</p>' : ''}
     ${r === 'sales' ? '<p class="mute lead">Заявки с сайта приходят сюда сами. Позвоните клиенту, подберите подрядчиков и отправьте сделку владельцу на согласование.</p>' : ''}
+    ${r === 'sales' ? salesSummary() : ''}
     <div class="bar"><div class="chips">${tabs.map(([k, t]) => `<button class="chip${S.f.tab === k ? ' on' : ''}" data-tab="${k}">${t}<i>${S.deals.filter(d => inTab(d, k)).length}</i></button>`).join('')}</div>
     <div class="filters"><input type="search" id="q" placeholder="Клиент, телефон, номер" value="${esc(S.f.q)}" aria-label="Поиск">
     ${r === 'owner' ? `<select id="fs" aria-label="Продавец"><option value="">Все продавцы</option><option value="none"${S.f.sales === 'none' ? ' selected' : ''}>Без продавца</option>${S.team.map(u => `<option value="${u.id}"${String(u.id) === S.f.sales ? ' selected' : ''}>${esc(u.name)}</option>`).join('')}</select>` : ''}</div></div>
@@ -179,8 +183,8 @@ async function pageDeals() {
   const draw = () => {
     const q = S.f.q.toLowerCase().replace(/\s/g, ''), rows = S.deals.filter(d => inTab(d, S.f.tab) && (!q || [d.client, d.phone, d.num, d.title, d.contract_no].join(' ').toLowerCase().replace(/\s/g, '').includes(q))
       && (!S.f.sales || (S.f.sales === 'none' ? !d.sales_id : String(d.sales_id) === S.f.sales)));
-    $('#list').innerHTML = rows.length ? `<div class="tbl"><table class="deals"><thead><tr><th>№</th><th>Клиент</th><th>Что делаем</th><th>Этап</th><th class="r">Цена</th>${r !== 'sales' ? '<th class="r">Оплачено</th><th>Продавец</th>' : ''}<th>Обновлено</th></tr></thead><tbody>
-      ${rows.map(d => `<tr data-go="${d.id}" tabindex="0"><td class="num">${d.num}</td><td><b>${esc(d.client || '—')}</b><small>${esc(d.phone || '')}</small></td><td>${PRODUCT[d.product] || ''}<small>${esc(d.title || '')}</small></td><td>${pill(d)}</td><td class="r">${d.price ? rub(d.price) : '—'}</td>${r !== 'sales' ? `<td class="r">${d.paid ? rub(d.paid) : '—'}</td><td>${esc(d.sales || 'без продавца')}</td>` : ''}<td class="mute">${when(d.updated)}</td></tr>`).join('')}</tbody></table></div>`
+    $('#list').innerHTML = rows.length ? `<div class="tbl"><table class="deals"><thead><tr><th>№</th><th>Клиент</th><th>Что делаем</th><th>Этап</th><th class="r">Цена</th>${r === 'sales' ? '<th class="r">Вам</th>' : ''}${r !== 'sales' ? '<th class="r">Оплачено</th><th>Продавец</th>' : ''}<th>Обновлено</th></tr></thead><tbody>
+      ${rows.map(d => `<tr data-go="${d.id}" tabindex="0"><td class="num">${d.num}</td><td><b>${esc(d.client || '—')}</b><small>${esc(d.phone || '')}</small></td><td>${PRODUCT[d.product] || ''}<small>${esc(d.title || '')}</small></td><td>${pill(d)}</td><td class="r">${d.price ? rub(d.price) : '—'}</td>${r === 'sales' ? `<td class="r rw">${d.price && S.me.commission && d.stage !== 'lost' ? rub(rewardOf(d.price, 0, S.me.commission).total) : '—'}</td>` : ''}${r !== 'sales' ? `<td class="r">${d.paid ? rub(d.paid) : '—'}</td><td>${esc(d.sales || 'без продавца')}</td>` : ''}<td class="mute">${when(d.updated)}</td></tr>`).join('')}</tbody></table></div>`
       : `<div class="empty"><p>${S.deals.length ? 'Ничего не нашлось.' : r === 'acc' ? 'Одобренных сделок пока нет.' : 'Сделок пока нет. Заявки с сайта появятся здесь сами.'}</p></div>`;
   };
   draw();
@@ -284,6 +288,7 @@ function drawDeal() {
     <aside class="dside">
       <div class="panel"><h3>Этап</h3>${st.length ? `<select id="stg" aria-label="Этап">${[...new Set([d.stage, ...st])].map(s => `<option value="${s}"${s === d.stage ? ' selected' : ''}>${STAGE[s]}</option>`).join('')}</select>` : `<p>${pill(d)}</p>`}
         ${can.assign ? `<h3>Продавец</h3><select id="asg" aria-label="Продавец"><option value="">— без продавца —</option>${S.team.map(u => `<option value="${u.id}"${u.id === d.sales_id ? ' selected' : ''}>${esc(u.name)}</option>`).join('')}</select>` : ''}</div>
+      ${rewardBox(x, paidIn)}
       ${approvalBox(x, linksSum)}
       <div class="panel hist"><h3>История и комментарии</h3><form id="cf"><textarea name="text" rows="2" placeholder="Комментарий: о чём договорились, что дальше" required></textarea><button class="btn sm ghost">Добавить</button></form>
         <ol>${x.log.slice().reverse().map(g => `<li><span class="mute small">${when(g.at)} · ${esc(g.name || 'Сайт')}</span>${esc(g.text)}</li>`).join('')}</ol></div>
@@ -335,15 +340,34 @@ function approvalBox(x, linksSum) {
   if (d.approval === 'approved') return `<div class="panel ok"><h3>Одобрено</h3><p>${d.approved_at ? new Date(d.approved_at).toLocaleDateString('ru-RU') : ''}${d.approval_note ? ' · ' + esc(d.approval_note) : ''}</p><p>Договор № <b>${esc(d.contract_no)}</b> от ${dmy(d.contract_date)}</p>${r === 'owner' ? '<button class="link small" id="reopen">Снять одобрение и вернуть продавцу</button>' : ''}</div>`;
   if (d.approval === 'pending') {
     if (!can.decide) return `<div class="panel wait"><h3>На согласовании</h3><p>Ждём решения владельца. Пока сделку менять нельзя.</p></div>`;
-    const cost = d.cost || 0, m1 = cost ? d.price - cost : null;
+    const cost = d.cost || 0, m1 = cost ? d.price - cost : null, rw = rewardOf(d.price, 0, x.sales && x.sales.role === 'sales' ? x.sales.commission : 0);
     return `<div class="panel wait"><h3>Ваше решение</h3><div class="kv"><span>Цена клиенту</span><b>${rub(d.price)}</b>${d.calc ? `<span>По конструктору</span><b>${rub(d.calc)}</b>` : ''}${d.calc && d.price < d.calc ? `<span>Скидка</span><b>${Math.round((1 - d.price / d.calc) * 100)}%</b>` : ''}
-      ${cost ? `<span>Себестоимость по конструктору</span><b>${rub(cost)}</b><span>Маржа</span><b class="${m1 < 0 ? 'neg' : ''}">${rub(m1)} · ${Math.round(m1 / Math.max(1, d.price) * 100)}%</b>` : ''}<span>Подрядчики по сделке</span><b>${rub(linksSum)}</b>${!cost ? `<span>Цена минус подрядчики</span><b>${rub(d.price - linksSum)}</b>` : ''}</div>
+      ${cost ? `<span>Себестоимость по конструктору</span><b>${rub(cost)}</b><span>Маржа</span><b class="${m1 < 0 ? 'neg' : ''}">${rub(m1)} · ${Math.round(m1 / Math.max(1, d.price) * 100)}%</b>` : ''}<span>Подрядчики по сделке</span><b>${rub(linksSum)}</b>${!cost ? `<span>Цена минус подрядчики</span><b>${rub(d.price - linksSum)}</b>` : ''}${rw.pct ? `<span>Вознаграждение продавца, ${pctTxt(rw.pct)}</span><b>${rub(rw.total)}</b>${cost ? `<span>Маржа после вознаграждения</span><b class="${m1 - rw.total < 0 ? 'neg' : ''}">${rub(m1 - rw.total)}</b>` : ''}` : ''}</div>
       <textarea id="decn" rows="2" placeholder="Комментарий продавцу (обязателен, если возвращаете)"></textarea>
       <div class="actions"><button class="btn" data-decide="1">Одобрить</button><button class="btn ghost" data-decide="0">Вернуть на доработку</button></div></div>`;
   }
   if (can.submit) return `<div class="panel"><h3>Согласование</h3><p class="small">Когда клиент согласен с ценой и подрядчики найдены — отправьте сделку владельцу. После одобрения она уйдёт бухгалтеру.</p>
     <textarea id="subn" rows="2" placeholder="Комментарий для владельца"></textarea><button class="btn" id="sub">Отправить на согласование</button></div>`;
   return '';
+}
+function rewardBox(x, paidIn) {
+  const d = x.deal, s = x.sales, r = S.me.role;
+  if (!s || s.role !== 'sales' || d.stage === 'lost') return '';
+  const rw = rewardOf(d.price, paidIn, s.commission), approved = d.approval === 'approved';
+  if (r === 'sales') {
+    if (!rw.pct) return `<div class="panel reward"><h3>Ваше вознаграждение</h3><p class="small">Ставка пока не задана — её ставит владелец в разделе «Команда».</p></div>`;
+    return `<div class="panel reward"><h3>Ваше вознаграждение</h3><p class="big">${d.price ? rub(rw.total) : '—'}</p>
+      <p class="small mute">${pctTxt(rw.pct)} от цены сделки${d.price ? ' ' + rub(d.price) : ''}. Начисляется с каждой оплаты клиента.${approved ? '' : ' Сумма окончательная, когда владелец одобрит цену.'}</p>
+      ${approved ? `<div class="kv"><span>Уже начислено</span><b>${rub(rw.earned)}</b><span>Ещё начислится</span><b>${rub(Math.max(0, rw.total - rw.earned))}</b></div>` : ''}</div>`;
+  }
+  if (!rw.pct || !d.price) return '';
+  return `<div class="panel reward"><h3>Вознаграждение продавца</h3><div class="kv"><span>${esc(s.name)}, ${pctTxt(rw.pct)}</span><b>${rub(rw.total)}</b>${approved ? `<span>Начислено по оплатам</span><b>${rub(rw.earned)}</b>` : ''}</div></div>`;
+}
+function salesSummary() {
+  const pct = S.me.commission || 0;
+  if (!pct) return '<p class="note small">Ставка вашего вознаграждения пока не задана — её ставит владелец.</p>';
+  const live = S.deals.filter(d => d.stage !== 'lost'), exp = live.filter(d => d.stage !== 'done').reduce((a, d) => a + rewardOf(d.price, 0, pct).total, 0), got = live.reduce((a, d) => a + rewardOf(0, d.paid, pct).earned, 0);
+  return `<div class="rsum"><div><span>Ваша ставка</span><b>${pctTxt(pct)}</b></div><div><span>По сделкам в работе</span><b>${rub(exp)}</b></div><div><span>Уже начислено по оплатам клиентов</span><b>${rub(got)}</b></div></div>`;
 }
 function warnCompany(co) { if (!co.inn || !co.rs) toast('Реквизиты компании не заполнены: владелец вносит их в разделе «Компания». Документы будут с пустыми полями.', true); }
 

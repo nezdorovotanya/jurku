@@ -46,7 +46,7 @@ textarea{resize:vertical}input.r{text-align:right}input.sm{padding:5px 8px;font-
 th{font-size:12.5px;font-weight:500;color:var(--mute);text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);background:var(--soft);white-space:nowrap}
 td{padding:11px 12px;border-bottom:1px solid var(--line2);vertical-align:top}tbody tr:last-child td{border-bottom:0}th.r,td.r{text-align:right;white-space:nowrap}td.ra{text-align:right;white-space:nowrap}
 tr[data-go],tr[data-cid]{cursor:pointer}tr[data-go]:hover td,tr[data-cid]:hover td{background:#FAFAF8}tr.off td{color:var(--mute)}td.num{color:var(--mute);font-variant-numeric:tabular-nums}td.clip{max-width:340px}
-table.links td{vertical-align:middle}table.links select,table.links input{min-width:120px}table.links td:first-child select{min-width:180px}table.links input[name=work]{min-width:220px}
+table.links td{vertical-align:middle}table.links select,table.links input{min-width:120px}table.links td:first-child select{min-width:180px}table.links input[name=work]{min-width:170px}table.links input.sm{min-width:0;width:128px;display:block}table.links input.sm+input.sm{margin-top:4px}table.links td{white-space:nowrap}table.links td:nth-child(2){white-space:normal}table.contr td.ph{white-space:nowrap}
 .pill{display:inline-block;font-size:12.5px;padding:2px 9px;border-radius:999px;background:var(--soft);white-space:nowrap;margin-right:4px}
 .st-new{background:var(--bluebg);color:var(--blue)}.st-approval{background:var(--warnbg);color:var(--warn)}.st-approved,.st-contract,.st-work{background:var(--okbg);color:var(--ok)}.st-done{background:#E9E8E4}.st-lost{background:var(--badbg);color:var(--bad)}
 .warnp{background:var(--warnbg);color:var(--warn)}.okp{background:var(--okbg);color:var(--ok)}
@@ -66,7 +66,7 @@ details.req{margin:6px 0 4px}details.req summary{cursor:pointer;color:var(--mute
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-bottom:24px}.card{border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;text-decoration:none;display:block}.card:hover{border-color:var(--ink)}
 .ct{display:flex;justify-content:space-between;gap:8px;align-items:baseline;margin-bottom:6px}.card p{color:var(--mute);margin-bottom:8px}.sub{margin-top:28px}
 .empty{border:1px dashed var(--line);border-radius:var(--r);padding:40px;text-align:center;color:var(--mute)}.loading{padding:40px;color:var(--mute)}
-ul.dl{margin:12px 0 0;padding-left:18px}ul.dl li{margin:4px 0}
+ul.dl{margin:12px 0 0;padding:0;list-style:none}ul.dl li{margin:6px 0}ul.dl .link{text-align:left}
 .modal{position:fixed;inset:0;background:rgba(20,20,20,.35);z-index:50;display:flex;align-items:flex-start;justify-content:center;padding:6vh 16px;overflow:auto}
 .sheet{background:#fff;border-radius:18px;padding:26px 28px;width:min(760px,100%);position:relative;box-shadow:0 20px 60px rgba(0,0,0,.2)}.sheet .x{position:absolute;right:14px;top:12px}.sheet h2{padding-right:30px}.sheet h3{margin-top:18px}
 .cred{background:var(--soft);border-radius:12px;padding:14px 16px;font:14px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;user-select:all}
@@ -77,7 +77,17 @@ ul.dl{margin:12px 0 0;padding-left:18px}ul.dl li{margin:4px 0}
 @media (max-width:760px){
   .top{height:auto;flex-wrap:wrap;padding:10px 16px;gap:8px 14px}.top nav{order:3;flex-basis:100%;margin:0 -16px;padding:0 12px}.who{margin-left:auto;gap:10px}.who a small{display:none}
   #main{padding:20px 16px 80px}h1{font-size:24px}.filters input{width:100%}.filters{width:100%}.addrow,#pf.addrow{grid-template-columns:1fr 1fr}.addrow .btn{grid-column:1/-1;justify-content:center}
-  .panel{padding:16px}.sheet{padding:22px 18px}table.deals th:nth-child(3),table.deals td:nth-child(3){display:none}
+  .panel{padding:16px}.sheet{padding:22px 18px}
+  /* на телефоне списки — карточками, без горизонтальной прокрутки */
+  table.deals,table.contr,table.team,table.deals tbody,table.contr tbody,table.team tbody{display:block}
+  table.deals thead,table.contr thead,table.team thead{display:none}
+  table.deals tr,table.contr tr,table.team tr{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;padding:12px 14px;border-bottom:1px solid var(--line2)}
+  table.deals tbody tr:last-child,table.contr tbody tr:last-child,table.team tbody tr:last-child{border-bottom:0}
+  table.deals td,table.contr td,table.team td{display:block;padding:0;border:0;white-space:normal}
+  table.deals td:nth-child(2){flex:1 1 60%}table.deals td:nth-child(3){flex-basis:100%}table.deals td.upd{margin-left:auto}
+  table.contr td:first-child,table.contr td.clip{flex-basis:100%;max-width:none}
+  table.team td:first-child{flex-basis:100%}table.team td.ra{margin-left:auto}
+  td[data-l]::before{content:attr(data-l) ' ';color:var(--mute);font-size:12.5px}
 }
 </style>
 </head>

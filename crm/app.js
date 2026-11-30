@@ -32,9 +32,11 @@ try { S.t = localStorage.getItem(TK); } catch (e) {}
 
 async function call(a, data = {}) {
   let r, j;
-  try { r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ a, t: S.t }, data)) }); }
-  catch (e) { throw new Error('Нет связи с сервером. Проверьте интернет.'); }
-  try { j = await r.json(); } catch (e) { throw new Error('Сервер не ответил. Попробуйте ещё раз.'); }
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 25000);   // кнопка не должна висеть серой, если сервер не ответил
+  try { r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ a, t: S.t }, data)), signal: ctl.signal }); }
+  catch (e) { throw new Error(e.name === 'AbortError' ? 'Сервер не ответил за 25 секунд. Попробуйте ещё раз.' : 'Сервер недоступен или оборвал запрос. Попробуйте ещё раз через минуту.'); }
+  finally { clearTimeout(timer); }
+  try { j = await r.json(); } catch (e) { throw new Error(`Сервер вернул ошибку ${r.status}. Попробуйте ещё раз через минуту.`); }
   if (!j.ok) { if (j.error === 'AUTH') { signOut(true); throw new Error('Войдите заново'); } throw new Error(j.error || 'Ошибка'); }
   return j;
 }

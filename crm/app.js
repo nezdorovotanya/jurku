@@ -397,7 +397,8 @@ async function pageContractors() {
   main.addEventListener('click', e => { const t = e.target.closest('[data-cid]'); if (t) contractorModal(S.contractors.find(c => c.id === Number(t.dataset.cid)), draw); if (e.target.closest('[data-cnew]')) contractorModal(null, draw); });
   main.addEventListener('keydown', e => { const t = e.target.closest('[data-cid]'); if (t && e.key === 'Enter') contractorModal(S.contractors.find(c => c.id === Number(t.dataset.cid)), draw); });
 }
-function contractorModal(c, after) {
+async function contractorModal(c, after) {
+  if (c && c.short) { try { c = (await call('contractor', { id: c.id })).contractor; } catch (e) { return toast(e.message, true); } }   // в списке — только коротко
   c = c || { kind: 'ooo', name: '', info: {}, req: {} };
   const i = c.info || {};
   modal(`<h2>${c.id ? esc(c.name) : 'Новый подрядчик'}</h2><form id="kf">${segm('kind', c.kind, Object.entries(CONTR_KIND))}
@@ -410,7 +411,7 @@ function contractorModal(c, after) {
     $$('[name=kind]', m).forEach(el => el.addEventListener('change', () => { const cur = collect($('#kreq', m)).req || {}; $('#kreq', m).innerHTML = reqFields(el.value === 'person' ? 'person' : el.value, Object.assign({}, c.req, cur), 'req.'); }));
     $('#kf', m).addEventListener('submit', e => { e.preventDefault(); act($('#ks', m), async () => {
       const v = collect($('#kf', m)), r = await call('contractorSave', { c: Object.assign({ id: c.id }, v) });
-      const k = S.contractors.findIndex(y => y.id === r.contractor.id); if (k >= 0) S.contractors[k] = r.contractor; else S.contractors.push(r.contractor);
+      const sh = Object.assign({}, r.contractor, { short: 1 }), k = (S.contractors || []).findIndex(y => y.id === r.contractor.id); if (S.contractors) { if (k >= 0) S.contractors[k] = sh; else S.contractors.push(sh); }
       close(); toast('Подрядчик сохранён'); if (after) after(r.contractor);
     }); });
   });

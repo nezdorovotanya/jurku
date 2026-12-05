@@ -285,7 +285,7 @@ export async function createRenderer(host, { onPick } = {}) {
         const dims = [b[3] - b[0], b[4] - b[1], b[5] - b[2]];
         const holes = p.ops.filter(o => o.k === 'hole' && o.d === gripD).map(o => ({ x: o.p[0], y: o.p[1], r: o.d / 2 }));
         const cuts = p.role === 'top' ? p.ops.filter(o => o.k === 'cut').map(o => ({ x0: o.box[0], z0: o.box[2], x1: o.box[3], z1: o.box[5], r: 10 })) : [];
-        const pockets = p.ops.filter(o => o.k === 'pocket' && o.box).map(o => o.box);
+        const pockets = p.ops.filter(o => (o.k === 'pocket' || (o.k === 'cut' && p.role !== 'top')) && o.box).map(o => o.box);
         const src = holes.length && tax === 'z' ? slabWithHoles(b, 'z', holes) : cuts.length && tax === 'y' ? slabWithHoles(b, 'y', cuts) : pockets.length ? carve(b, pockets).map(boxGeo) : boxGeo(b);
         const info = { code: `${c.id}-${String(i + 1).padStart(2, '0')}`, cab: c.id, part: p, mat: p.mat, name: `${c.name}: ${p.name}`, size: dims.slice().sort((x, y) => y - x).map(v => Math.round(v * 10) / 10).join(' × ') + ' мм' };
         if (L.steel && !partsMode) { addMesh(grp, partGeometry(src, ai, b[ai], false), steel, info); return; }

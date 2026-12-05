@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>юрку — конструктор кухни</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/golos-text@5/cyrillic-400.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/golos-text@5/cyrillic-600.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/golos-text@5/latin-400.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/golos-text@5/latin-600.css">
+<style>
+/* VOICE: рабочий инструмент мастерской — спокойно, точно, без украшений
+   IDEA: верстак: стена с модулями сверху вниз, как раскладывают корпуса на полу цеха
+   PICTURE: план и фасад кухни, которые строятся по мере работы; 3D и фото — на своих вкладках
+   COLOUR and TYPE: берёзовая фанера и графит; Golos Text
+   LAYOUT: слева комната и стиль, по центру план и фасад, справа выбранный модуль */
+:root{color-scheme:light dark;--bg:light-dark(#f3f0e9,#16140f);--panel:light-dark(#fffdf8,#1f1c16);--ink:light-dark(#1d1b17,#efe9dc);--mut:light-dark(#6c665b,#a39c8e);--line:light-dark(#e0d9ca,#353026);--ply:light-dark(#e6d1a8,#7a6440);--acc:light-dark(#9a5f22,#e3a861);--bad:light-dark(#b3261e,#ff8a80);--ok:light-dark(#2e6b3a,#8fd19e);--sel:light-dark(#fbe3bf,#4a3820)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Golos Text",system-ui,sans-serif;overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+.app{display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:100vh}
+.bar{display:flex;align-items:center;gap:8px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:wrap;app-region:drag}
+.bar>*{app-region:no-drag}
+.logo{font-weight:700;font-size:17px;white-space:nowrap}
+#pname{border:1px solid transparent;background:transparent;padding:6px 8px;border-radius:8px;font-weight:600;width:clamp(120px,16vw,240px)}
+@media(max-width:1300px){.logo{display:none}}
+#pname:hover,#pname:focus{border-color:var(--line);outline:none}
+.tabs{display:flex;gap:2px;background:var(--bg);padding:3px;border-radius:10px;margin-left:auto}
+.tabs button{border:0;background:transparent;padding:7px 12px;border-radius:8px;cursor:pointer;min-height:36px}
+.tabs button[aria-pressed=true]{background:var(--panel);box-shadow:0 1px 3px #0002;font-weight:600}
+.btn{border:1px solid var(--line);background:var(--panel);padding:7px 12px;border-radius:9px;cursor:pointer;min-height:36px;white-space:nowrap}
+.btn:hover{border-color:var(--acc)}
+.btn.main{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+.btn:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.view{display:none;height:100%;min-height:0}.view.on{display:grid}
+.status{display:flex;gap:14px;align-items:center;padding:6px 16px;border-top:1px solid var(--line);background:var(--panel);font-size:13px;color:var(--mut);flex-wrap:wrap}
+.status b.ok{color:var(--ok)}.status b.bad{color:var(--bad)}
+</style>
+<div class="app">
+<header class="bar">
+  <span class="logo">Юрку · конструктор</span>
+  <input id="pname" aria-label="Название проекта" value="">
+  <button class="btn" id="bProjects" type="button">Проекты</button>
+  <button class="btn" id="bImport" type="button">Импорт с сайта</button>
+  <button class="btn" id="bUndo" type="button" title="Отменить (Cmd+Z)">↶</button>
+  <nav class="tabs" id="tabs" aria-label="Разделы">
+    <button type="button" data-v="build" aria-pressed="true">Кухня</button>
+    <button type="button" data-v="three" aria-pressed="false">3D и фото</button>
+    <button type="button" data-v="parts" aria-pressed="false">Детали</button>
+    <button type="button" data-v="rules" aria-pressed="false">Правила</button>
+  </nav>
+  <button class="btn main" id="bExport" type="button">Скачать для ЧПУ</button>
+  <button class="btn" id="bInstall" type="button" hidden>На Mac</button>
+</header>
+<main style="min-height:0">
+
+<style>
+#v-build{grid-template-columns:270px minmax(0,1fr) 290px}
+.side{overflow:auto;padding:14px;border-right:1px solid var(--line);background:var(--panel)}
+.side.r{border-right:0;border-left:1px solid var(--line)}
+.side h3{font-size:13px;text-transform:none;color:var(--mut);margin:16px 0 6px;font-weight:600}.side h3:first-child{margin-top:0}
+.fld{display:grid;grid-template-columns:110px minmax(0,1fr);align-items:center;gap:6px;margin:5px 0}
+.fld label{font-size:13px;color:var(--mut)}
+.fld input,.fld select{width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);min-height:34px}
+.seg{display:flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.seg button{flex:1;border:0;background:var(--bg);padding:6px 4px;cursor:pointer;font-size:13px;min-height:34px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.sw{display:flex;flex-wrap:wrap;gap:5px}
+.sw button{width:26px;height:26px;border-radius:50%;border:2px solid transparent;cursor:pointer;padding:0}
+.sw button[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 2px var(--panel) inset}
+.center{display:grid;grid-template-rows:minmax(0,1.1fr) minmax(0,1fr);min-height:0}
+.pane{position:relative;min-height:0;overflow:hidden;border-bottom:1px solid var(--line)}
+.pane svg{width:100%;height:100%;display:block}
+.pane .cap{position:absolute;left:12px;top:8px;font-size:12px;color:var(--mut);pointer-events:none}
+.pane .runsel{position:absolute;right:10px;top:6px}
+.mod{cursor:pointer}.mod:hover rect.body{stroke:var(--acc);stroke-width:2}
+.addb{cursor:pointer}
+.ed .row{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.ed .row .btn{flex:1}
+.types{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.types button{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:7px 6px;cursor:pointer;font-size:13px;text-align:left;min-height:36px}
+.types button[aria-pressed=true]{border-color:var(--acc);background:var(--sel);font-weight:600}
+.wpre{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.wpre button{border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:3px 7px;cursor:pointer;font-size:12px}
+.hint{font-size:12.5px;color:var(--mut);margin:6px 0}
+.empty{color:var(--mut);font-size:14px;padding:6px 0}
+@media(max-width:1100px){#v-build{grid-template-columns:230px minmax(0,1fr) 250px}}
+</style>
+<section class="view on" id="v-build">
+  <aside class="side" id="room"></aside>
+  <div class="center">
+    <div class="pane" id="planPane"><span class="cap">План сверху. Нажмите на модуль, «+» — добавить</span><svg id="plan"></svg></div>
+    <div class="pane" id="elevPane"><span class="cap" id="elevCap">Вид спереди</span><div class="runsel seg" id="runsel"></div><svg id="elev"></svg></div>
+  </div>
+  <aside class="side r ed" id="editor"></aside>
+</section>
+
+<style>
+#v-three{grid-template-columns:minmax(0,1fr) 300px}
+#v-three.insp{grid-template-columns:minmax(0,1.35fr) minmax(320px,1fr) 300px}
+#insp{display:none;grid-template-rows:auto minmax(0,1fr) auto;min-height:0;border-left:1px solid var(--line);background:var(--panel)}
+#v-three.insp #insp{display:grid}
+#insp .ih{padding:10px 12px 8px;border-bottom:1px solid var(--line)}
+#insp .ih .top{display:flex;gap:8px;align-items:flex-start}
+#insp .ih .top b{font-size:16px}
+#insp .ih .top span{flex:1;font-size:13px;color:var(--mut)}
+#insp .x{border:0;background:none;font-size:18px;cursor:pointer;min-width:32px;min-height:32px;color:var(--mut)}
+#iView{position:relative;min-height:0;background:#e9e7e2}
+#iView canvas{display:block;width:100%;height:100%}
+#iEmpty{position:absolute;inset:0;display:grid;place-items:center;color:#666;font-size:14px;text-align:center;padding:20px;pointer-events:none}
+#insp .ib{padding:8px 12px;border-top:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#iOps{max-height:150px;overflow:auto;font-size:12.5px;margin:6px 0 0;padding-left:18px}
+.lg{display:inline-block;width:10px;height:10px;border-radius:50%;vertical-align:-1px;margin-right:3px}
+#stage{position:relative;min-height:0;background:#d8d6d2}
+#stage canvas{display:block;width:100%;height:100%}
+#stageMsg{position:absolute;inset:0;display:grid;place-items:center;color:#555;pointer-events:none}
+#prog{position:absolute;left:12px;bottom:12px;background:#fffc;color:#222;border-radius:8px;padding:6px 10px;font-size:13px;display:none}
+#photoOut{max-width:100%;border-radius:8px;border:1px solid var(--line);display:none;margin-top:8px}
+</style>
+<section class="view" id="v-three">
+  <div id="stage"><div id="stageMsg">Загружаю 3D…</div><div id="prog"></div></div>
+  <section id="insp" aria-label="Выбранная деталь">
+    <div class="ih"><div class="top"><b id="iCode">Деталь</b><span id="iName">Нажмите на любую деталь в кухне слева</span><button class="x" type="button" id="iClose" aria-label="Закрыть окно детали">✕</button></div>
+      <div class="hint" id="iInfo" style="margin:4px 0 0"></div><ul id="iOps"></ul></div>
+    <div id="iView"><div id="iEmpty">Нажмите на деталь в кухне — она появится здесь.<br>Крутите мышью, колесо — приблизить.</div></div>
+    <div class="ib"><div class="seg" id="iViews" style="flex:1 1 280px"><button type="button" data-w="iso" aria-pressed="true">3/4</button><button type="button" data-w="front" aria-pressed="false">Спереди</button><button type="button" data-w="side" aria-pressed="false">Сбоку</button><button type="button" data-w="top" aria-pressed="false">Сверху</button></div>
+      <label class="hint" style="display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" id="iSpin"> Вращать</label>
+      <span class="hint" style="margin:0"><span class="lg" style="background:#3d5a80"></span>в пласть <span class="lg" style="background:#b3261e"></span>в торец <span class="lg" style="background:#2b2b2b"></span>чашки</span></div>
+  </section>
+  <aside class="side r" id="threeSide">
+    <h3>Вид</h3>
+    <div class="seg" id="camSeg"><button type="button" data-c="site" aria-pressed="true">Как на сайте</button><button type="button" data-c="three" aria-pressed="false">3/4</button><button type="button" data-c="top" aria-pressed="false">Сверху</button></div>
+    <h3>Показать</h3>
+    <div class="seg" id="showSeg"><button type="button" data-s="photo" aria-pressed="true">Как в жизни</button><button type="button" data-s="parts" aria-pressed="false">Детали</button></div>
+    <label class="hint" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="xFronts"> Без фасадов (видно корпуса и ящики)</label>
+    <h3>Свет</h3>
+    <div class="fld"><label for="sunAng">Солнце</label><input type="range" id="sunAng" min="0" max="100" value="35"></div>
+    <div class="fld"><label for="sunOn">Тени окна</label><select id="sunOn"><option value="1">Есть</option><option value="0">Без солнца</option></select></div>
+    <h3>Фото</h3>
+    <div class="fld"><label for="phRes">Размер</label><select id="phRes"><option value="1920">1920 × 1080</option><option value="2560" selected>2560 × 1440</option><option value="3840">3840 × 2160</option></select></div>
+    <div class="fld"><label for="phQ">Качество</label><select id="phQ"><option value="0">Быстро, без трассировки</option><option value="64">Черновик (64 прохода)</option><option value="256" selected>Фото (256)</option><option value="800">Лучше всего (800)</option></select></div>
+    <button class="btn main" id="bPhoto" type="button" style="width:100%;margin-top:6px">Сделать фото</button>
+    <button class="btn" id="bPhotoSave" type="button" style="width:100%;margin-top:6px" hidden>Скачать PNG</button>
+    <p class="hint">Фото считается трассировкой лучей: свет, отражения и мягкие тени как в жизни. Чем больше проходов, тем меньше «зерна». Можно остановить в любой момент — сохранится то, что успело.</p>
+    <img id="photoOut" alt="Фото кухни">
+    <p class="hint" id="pickInfo">Нажмите на любую деталь в кухне — она откроется в отдельном окне, её можно крутить. «Без фасадов» — чтобы добраться до корпусов и ящиков.</p>
+  </aside>
+</section>
+
+<style>
+#v-parts{grid-template-columns:minmax(0,1fr) 360px;overflow:hidden}
+.tblwrap{overflow:auto;padding:14px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{position:sticky;top:0;background:var(--bg);font-weight:600}
+td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.chk li{margin:4px 0;font-size:13px}.chk .e{color:var(--bad)}
+.pill{display:inline-block;border-radius:20px;padding:1px 8px;font-size:12px;background:var(--bg);border:1px solid var(--line)}
+</style>
+<section class="view" id="v-parts">
+  <div class="tblwrap" id="partsTbl"></div>
+  <aside class="side r" id="checks"></aside>
+</section>
+
+<style>
+#v-rules{overflow:auto;padding:16px 20px;display:none}#v-rules.on{display:block}
+.rgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:14px}
+.rbox{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.rbox h4{margin:0 0 8px;font-size:15px}
+.rf{display:grid;grid-template-columns:minmax(0,1fr) 84px 22px;gap:6px;align-items:center;margin:4px 0;font-size:13px}
+.rf input{width:100%;padding:5px 7px;border:1px solid var(--line);border-radius:7px;background:var(--bg);text-align:right;min-height:32px}
+.rf.ch input{border-color:var(--acc);background:var(--sel)}
+.rf button{border:0;background:none;cursor:pointer;color:var(--mut);padding:0}
+.src{font-size:12px;color:var(--mut);margin-top:6px}
+.warnline{color:var(--bad);font-size:13px;margin:6px 0}
+</style>
+<section class="view" id="v-rules"></section>
+</main>
+<footer class="status" id="status"></footer>
+</div>
+
+<style>
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);padding:18px;max-width:min(560px,92vw);width:100%}
+dialog::backdrop{background:#0006}
+dialog h2{margin:0 0 10px;font-size:19px}
+dialog textarea{width:100%;min-height:90px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:8px;font:13px/1.4 ui-monospace,monospace}
+.plist{list-style:none;margin:0;padding:0;max-height:50vh;overflow:auto}.plist li{display:flex;gap:8px;align-items:center;padding:7px 4px;border-bottom:1px solid var(--line)}
+.plist li span{flex:1}.plist .mut{color:var(--mut);font-size:12px}
+.dlg-row{display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap}
+</style>
+<dialog id="dlg"></dialog>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","three/examples/jsm/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","three-mesh-bvh":"https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.7.8/build/index.module.js","three-gpu-pathtracer":"https://cdn.jsdelivr.net/npm/three-gpu-pathtracer@0.0.23/build/index.module.js"}}</script>
+<script>window.KC_MODE = 'crm';   /* вход и проекты — через CRM (api.jurkujurku.com); для проверки можно подставить свой сервер через window.CRM_API */</script>
+<script src="colors.js"></script>
+<script src="kprod.js"></script>
+<script src="kprod_build.js"></script>
+<script src="check.js"></script>
+<script src="kprod_export.js"></script>
+<script src="kplan.js"></script>
+<script src="kprod_project.js"></script>
+<script type="module" src="app.js"></script>
+</body></html>

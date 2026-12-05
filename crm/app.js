@@ -117,11 +117,18 @@ function ownerFlow() {
 }
 function start(r) { S.t = r.token; try { localStorage.setItem(TK, r.token); } catch (e) {} S.me = r.me; boot(); }
 
+// ---------- кухни из конструктора (crm/kitchen/) в сделке ----------
+function kitchensBlock(x) {
+  const d = x.deal, ks = x.kitchens || [], site = (d.projects || []).filter(([t]) => t === 'kitchen');
+  return `<div class="proj">${ks.map(k => `<a href="kitchen/#k=${k.id}">${esc(k.name)}</a> <span class="mute small">— конструктор кухни, ${esc(k.by || '')}${k.updated ? ', ' + when(k.updated) : ''}</span>`).join('<br>')}
+    <div class="actions" style="margin-top:8px"><a class="btn sm ghost" href="kitchen/#deal=${d.id}">Новая кухня в конструкторе</a>${site.map(([, u], i) => `<a class="btn sm ghost" href="kitchen/#deal=${d.id}&import=${encodeURIComponent(u)}">Кухню с сайта${site.length > 1 ? ' ' + (i + 1) : ''} — в конструктор</a>`).join('')}</div></div>`;
+}
+
 // ---------- оболочка ----------
 const NAV = {
-  owner: [['approval', 'Согласование'], ['deals', 'Сделки'], ['contractors', 'Подрядчики'], ['tools', 'Инструмент'], ['books', 'Бухгалтерия'], ['team', 'Команда'], ['company', 'Компания']],
+  owner: [['approval', 'Согласование'], ['deals', 'Сделки'], ['kitchen', 'Конструктор кухни'], ['contractors', 'Подрядчики'], ['tools', 'Инструмент'], ['books', 'Бухгалтерия'], ['team', 'Команда'], ['company', 'Компания']],
   tools: [['tools', 'Инструмент'], ['kits', 'Дома'], ['scan', 'Сканер']],
-  sales: [['deals', 'Мои сделки'], ['contractors', 'Подрядчики']],
+  sales: [['deals', 'Мои сделки'], ['kitchen', 'Конструктор кухни'], ['contractors', 'Подрядчики']],
   acc: [['deals', 'Сделки'], ['books', 'Выгрузки'], ['contractors', 'Подрядчики']]
 };
 async function boot() {
@@ -129,7 +136,7 @@ async function boot() {
   try { const r = await call('me'); S.me = r.me; S.team = r.team; } catch (e) { if (!S.t) return; return renderFatal(e.message); }
   document.body.className = 'in role-' + S.me.role;
   $('#app').innerHTML = `<header class="top"><a class="brand" href="#">${logo}<span>CRM</span></a>
-    <nav>${NAV[S.me.role].map(([k, t]) => `<a href="#${k}" data-nav="${k}">${t}<b class="badge" data-badge="${k}" hidden></b></a>`).join('')}</nav>
+    <nav>${NAV[S.me.role].map(([k, t]) => `<a href="${k === 'kitchen' ? 'kitchen/' : '#' + k}" data-nav="${k}">${t}<b class="badge" data-badge="${k}" hidden></b></a>`).join('')}</nav>
     <div class="who"><a href="#profile" data-nav="profile">${esc(S.me.name)}<small>${ROLE[S.me.role]}</small></a><button class="link" id="out">Выйти</button></div></header>
     <main id="main" tabindex="-1"></main>`;
   $('#out').addEventListener('click', () => signOut());
@@ -269,6 +276,7 @@ function drawDeal() {
       ${approved ? field('Договор №', 'deal.contract_no', d.contract_no, { disabled: !can.contract }) + field('Дата договора', 'deal.contract_date', d.contract_date, { type: 'date', disabled: !can.contract }) : ''}
       ${field('Заметки', 'deal.note', d.note, { type: 'textarea', wide: true, rows: 4, disabled: !can.edit })}</div>
       ${projects ? `<p class="proj">${projects}</p>` : ''}
+      ${r === 'owner' || r === 'sales' ? kitchensBlock(x) : ''}
       ${can.edit || can.req || can.contract ? '<div class="actions sticky"><button class="btn" id="ds">Сохранить</button><span class="mute small" id="dirty"></span></div>' : ''}</form>
 
     <section class="panel"><div class="ph"><h2>Подрядчики</h2><span class="mute">${x.links.length ? 'итого ' + rub(linksSum) : ''}</span></div>

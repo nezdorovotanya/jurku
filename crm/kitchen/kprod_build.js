@@ -37,7 +37,8 @@ function buildKitchen(s, P, plan) {
       if (o.plank) {   // планка-фасад из дуба на коробе ящика за дверцей
         const [py0, py1] = c.plank;
         const pl = part(cab, `${nm}: фасад-планка`, [dd.x0, py0, zfDeep, dd.x1, py1, zfDeep + K.t], 'z', -1, { mat: 'oak15', shop: 'join', role: 'plank' });
-        cut(pl, [(dd.x0 + dd.x1) / 2 - 40, py1 - 20, zfDeep, (dd.x0 + dd.x1) / 2 + 40, py1, zfDeep + K.t], 'выборка-ручка по верхней кромке 80 × 20, углы R10', 'cnc');
+        // за дверцей у обоих ящиков выемка-ручка сверху, одинаковая с внутренним ящиком
+        { const cx = (dd.x0 + dd.x1) / 2, w = K.trayNotchW, d = K.trayNotchH; cut(pl, [cx - w / 2, py1 - d, zfDeep, cx + w / 2, py1, zfDeep + K.t], `выемка-ручка сверху ${w} × ${d}, внутренние углы R10, кромки скруглить R2`, 'cnc'); }
         pl.notes.push('Крепится к передней стенке короба 4 шурупами 4 × 25 изнутри');
         dd.plank = pl;
       }
